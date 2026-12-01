@@ -1,2 +1,1 @@
-mkdir -p $DAY
-curl "https://adventofcode.com/2026/day/$DAY/input" --header "Cookie: session=$(cat .token)" > $DAY/input.txt
+curl "https://adventofcode.com/2026/day/$DAY/input" --header "Cookie: session=$(cat .token)" > input/$DAY.txt
