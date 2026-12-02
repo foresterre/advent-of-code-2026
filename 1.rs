@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -9,19 +10,16 @@ fn main() {
 }
 
 fn a(input: &str) -> impl fmt::Display {
-    group_by_count(parse(input))
-        .into_values()
-        .rev()
-        .flatten()
-        .take(3)
+    parse(input)
+        .collect::<Counter>()
+        .most_common(3)
         .product::<u64>()
 }
 
 fn b(input: &str) -> impl fmt::Display {
-    group_by_count(parse(input))
-        .into_values()
-        .flatten()
-        .take(3)
+    parse(input)
+        .collect::<Counter>()
+        .least_common(3)
         .product::<u64>()
 }
 
@@ -31,20 +29,29 @@ fn parse(input: &str) -> impl Iterator<Item = u64> {
         .map(|line| line.trim().parse::<u64>().unwrap())
 }
 
-fn count_ids(ids: impl Iterator<Item = u64>) -> BTreeMap<u64, u64> {
-    ids.fold(BTreeMap::new(), |mut counts, id| {
-        *counts.entry(id).or_default() += 1;
-        counts
-    })
+struct Counter(BTreeMap<u64, u64>);
+
+impl FromIterator<u64> for Counter {
+    fn from_iter<I: IntoIterator<Item = u64>>(ids: I) -> Self {
+        Counter(ids.into_iter().fold(BTreeMap::new(), |mut counts, id| {
+            *counts.entry(id).or_default() += 1;
+            counts
+        }))
+    }
 }
 
-fn group_by_count(ids: impl Iterator<Item = u64>) -> BTreeMap<u64, Vec<u64>> {
-    count_ids(ids)
-        .into_iter()
-        .fold(BTreeMap::new(), |mut by_count, (id, n)| {
-            by_count.entry(n).or_insert_with(Vec::new).push(id);
-            by_count
-        })
+impl Counter {
+    fn most_common(&self, n: usize) -> impl Iterator<Item = u64> {
+        let mut entries = self.0.iter().collect::<Vec<_>>();
+        entries.sort_by_key(|&(_, &count)| Reverse(count));
+        entries.into_iter().take(n).map(|(&id, _)| id)
+    }
+
+    fn least_common(&self, n: usize) -> impl Iterator<Item = u64> {
+        let mut entries = self.0.iter().collect::<Vec<_>>();
+        entries.sort_by_key(|&(_, &count)| count);
+        entries.into_iter().take(n).map(|(&id, _)| id)
+    }
 }
 
 #[cfg(test)]
