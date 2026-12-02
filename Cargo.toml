@@ -6,6 +6,8 @@ publish = false
 
 [dependencies]
 
+[lints.rust]
+unused_variables = "allow"
 
 [[bin]]
 name = "1"
