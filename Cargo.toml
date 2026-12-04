@@ -67,3 +67,6 @@ path = "11.rs"
 [[bin]]
 name = "12"
 path = "12.rs"
+
+[dev-dependencies]
+yare = "3.0.0"
