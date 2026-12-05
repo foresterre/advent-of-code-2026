@@ -1,6 +1,4 @@
-mod grid;
-
-use grid::{Grid, Point};
+use commons::grid::{Grid, Point};
 use std::fmt;
 
 fn main() {
@@ -22,7 +20,11 @@ fn b(input: &str) -> impl fmt::Display {
     grid.squares().count()
 }
 
-impl Grid {
+trait Squares {
+    fn squares(&self) -> impl Iterator<Item = (Point, Point)>;
+}
+
+impl Squares for Grid {
     fn squares(&self) -> impl Iterator<Item = (Point, Point)> {
         self.trees()
             .flat_map(|from| self.trees().map(move |to| (from, to)))

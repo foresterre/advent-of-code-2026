@@ -9,6 +9,10 @@ publish = false
 [lints.rust]
 unused_variables = "allow"
 
+[lib]
+name = "commons"
+path = "commons/lib.rs"
+
 [[bin]]
 name = "1"
 path = "1.rs"
