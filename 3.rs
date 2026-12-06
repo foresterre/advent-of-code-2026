@@ -1,4 +1,4 @@
-use commons::grid::{Grid, Point};
+use commons::grid::{Grid, Orient, Point};
 use std::fmt;
 
 fn main() {

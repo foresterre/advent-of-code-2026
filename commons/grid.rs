@@ -1,9 +1,12 @@
+use crate::iterate::Iterate;
+use std::collections::HashMap;
+use std::hash::Hash;
 use std::ops::{Add, Sub};
 use std::str::FromStr;
 
 pub struct Grid(Vec<Vec<bool>>);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub x: isize,
     pub y: isize,
@@ -55,15 +58,6 @@ impl Grid {
     }
 }
 
-impl Point {
-    pub fn rotate_90(self) -> Point {
-        Point {
-            x: -self.y,
-            y: self.x,
-        }
-    }
-}
-
 impl Add for Point {
     type Output = Point;
 
@@ -83,5 +77,48 @@ impl Sub for Point {
             x: self.x - other.x,
             y: self.y - other.y,
         }
+    }
+}
+
+pub trait Orient: Sized {
+    fn rotate_90(&self) -> Self;
+    fn transpose(&self) -> Self;
+
+    fn orientations(self) -> impl Iterator<Item = Self> {
+        let transposed = self.transpose();
+
+        [self, transposed]
+            .into_iter()
+            .flat_map(|orientation| orientation.iterate(Self::rotate_90).take(4))
+    }
+}
+
+impl Orient for Point {
+    fn rotate_90(&self) -> Point {
+        Point {
+            x: -self.y,
+            y: self.x,
+        }
+    }
+
+    fn transpose(&self) -> Point {
+        Point {
+            x: self.y,
+            y: self.x,
+        }
+    }
+}
+
+impl<K: Copy + Eq + Hash> Orient for HashMap<K, Point> {
+    fn rotate_90(&self) -> Self {
+        self.iter()
+            .map(|(&key, point)| (key, point.rotate_90()))
+            .collect()
+    }
+
+    fn transpose(&self) -> Self {
+        self.iter()
+            .map(|(&key, point)| (key, point.transpose()))
+            .collect()
     }
 }
