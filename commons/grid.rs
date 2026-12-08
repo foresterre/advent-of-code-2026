@@ -1,7 +1,7 @@
 use crate::iterate::Iterate;
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::ops::{Add, Div, Mul, Sub};
+use std::ops::{Add, Div, Mul, Neg, Sub};
 use std::str::FromStr;
 
 pub struct Grid(Vec<Vec<bool>>);
@@ -52,7 +52,7 @@ impl Grid {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Point {
     pub x: isize,
     pub y: isize,
@@ -118,6 +118,17 @@ impl Div<isize> for Point {
         Point {
             x: self.x / divisor,
             y: self.y / divisor,
+        }
+    }
+}
+
+impl Neg for Point {
+    type Output = Point;
+
+    fn neg(self) -> Point {
+        Point {
+            x: -self.x,
+            y: -self.y,
         }
     }
 }

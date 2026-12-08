@@ -4,8 +4,6 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-[dependencies]
-
 [lints.rust]
 unused_variables = "allow"
 
@@ -74,3 +72,6 @@ path = "12.rs"
 
 [dev-dependencies]
 yare = "3.0.0"
+
+[dependencies]
+z3 = { version = "0.25.0", features = ["vendored"] }
