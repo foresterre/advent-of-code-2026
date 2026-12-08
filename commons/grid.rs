@@ -1,16 +1,10 @@
 use crate::iterate::Iterate;
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::ops::{Add, Sub};
+use std::ops::{Add, Div, Mul, Sub};
 use std::str::FromStr;
 
 pub struct Grid(Vec<Vec<bool>>);
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Point {
-    pub x: isize,
-    pub y: isize,
-}
 
 impl FromStr for Grid {
     type Err = char;
@@ -58,6 +52,32 @@ impl Grid {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Point {
+    pub x: isize,
+    pub y: isize,
+}
+
+impl Point {
+    pub fn parse(point: &str) -> Point {
+        let Ok(point) = point.parse();
+        point
+    }
+}
+
+impl FromStr for Point {
+    type Err = !;
+
+    fn from_str(point: &str) -> Result<Self, Self::Err> {
+        let (x, y) = point.split_once(',').unwrap();
+
+        Ok(Point {
+            x: x.parse().unwrap(),
+            y: y.parse().unwrap(),
+        })
+    }
+}
+
 impl Add for Point {
     type Output = Point;
 
@@ -76,6 +96,28 @@ impl Sub for Point {
         Point {
             x: self.x - other.x,
             y: self.y - other.y,
+        }
+    }
+}
+
+impl Mul<isize> for Point {
+    type Output = Point;
+
+    fn mul(self, factor: isize) -> Point {
+        Point {
+            x: self.x * factor,
+            y: self.y * factor,
+        }
+    }
+}
+
+impl Div<isize> for Point {
+    type Output = Point;
+
+    fn div(self, divisor: isize) -> Point {
+        Point {
+            x: self.x / divisor,
+            y: self.y / divisor,
         }
     }
 }

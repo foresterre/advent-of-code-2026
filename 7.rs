@@ -34,29 +34,14 @@ fn parse(input: &str) -> Instructions<'_> {
 
 fn parse_location(location: &str) -> Location<'_> {
     if let Some(at) = location.strip_prefix("at ") {
-        Location::At(parse_point(at))
+        Location::At(Point::parse(at))
     } else if let Some(between) = location.strip_prefix("between ") {
         let (from, to) = between.split_once(" and ").unwrap();
         Location::Between(from, to)
     } else {
         let (offset, from) = location.split_once(" from ").unwrap();
-        Location::From(parse_point(offset), from)
+        Location::From(Point::parse(offset), from)
     }
-}
-
-fn parse_point(point: &str) -> Point {
-    let (x, y) = point.split_once(',').unwrap();
-
-    Point {
-        x: x.parse().unwrap(),
-        y: y.parse().unwrap(),
-    }
-}
-
-enum Location<'a> {
-    At(Point),
-    From(Point, &'a str),
-    Between(&'a str, &'a str),
 }
 
 struct Instructions<'a>(HashMap<&'a str, Location<'a>>);
@@ -84,6 +69,12 @@ impl<'a> Instructions<'a> {
     }
 }
 
+enum Location<'a> {
+    At(Point),
+    From(Point, &'a str),
+    Between(&'a str, &'a str),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,5 +95,31 @@ D is between E and B
     )]
     fn a_example(input: &str, expected: &str) {
         assert_eq!(&a(input).to_string(), expected);
+    }
+
+    const X1: &str = r#"A is at 3,4
+B is between A and C
+B is between X and C
+"#;
+
+    const X2: &str = r#"A is at 3,4
+B is between A and C
+B is between D and C
+D is -1,-2 from X
+"#;
+
+    #[parameterized(
+        x1 = { X1, "3,4" },
+        x2 = { X2, "4,6" },
+    )]
+    fn b_example(input: &str, expected: &str) {
+        assert_eq!(&b(input).to_string(), expected);
+    }
+
+    #[test]
+    fn bbb_debug() {
+        let output = b(X2);
+
+        assert_eq!(&output.to_string(), "4,6");
     }
 }
