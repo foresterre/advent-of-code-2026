@@ -133,28 +133,55 @@ impl Neg for Point {
     }
 }
 
-pub trait Orient: Sized {
-    fn rotate_90(&self) -> Self;
-    fn transpose(&self) -> Self;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Orientation {
+    Up,
+    Down,
+    Left,
+    Right,
+}
 
-    fn orientations(self) -> impl Iterator<Item = Self> {
-        let transposed = self.transpose();
-
-        [self, transposed]
-            .into_iter()
-            .flat_map(|orientation| orientation.iterate(Self::rotate_90).take(4))
+impl From<Orientation> for Point {
+    fn from(orientation: Orientation) -> Point {
+        match orientation {
+            Orientation::Up => Point { x: 0, y: -1 },
+            Orientation::Down => Point { x: 0, y: 1 },
+            Orientation::Left => Point { x: -1, y: 0 },
+            Orientation::Right => Point { x: 1, y: 0 },
+        }
     }
 }
 
-impl Orient for Point {
-    fn rotate_90(&self) -> Point {
+impl Add<Orientation> for Point {
+    type Output = Point;
+
+    fn add(self, orientation: Orientation) -> Point {
+        self + Point::from(orientation)
+    }
+}
+
+impl Neg for Orientation {
+    type Output = Orientation;
+
+    fn neg(self) -> Orientation {
+        match self {
+            Orientation::Up => Orientation::Down,
+            Orientation::Down => Orientation::Up,
+            Orientation::Left => Orientation::Right,
+            Orientation::Right => Orientation::Left,
+        }
+    }
+}
+
+impl Point {
+    pub fn rotate_90(&self) -> Point {
         Point {
             x: -self.y,
             y: self.x,
         }
     }
 
-    fn transpose(&self) -> Point {
+    pub fn transpose(&self) -> Point {
         Point {
             x: self.y,
             y: self.x,
@@ -162,16 +189,21 @@ impl Orient for Point {
     }
 }
 
-impl<K: Copy + Eq + Hash> Orient for HashMap<K, Point> {
-    fn rotate_90(&self) -> Self {
-        self.iter()
-            .map(|(&key, point)| (key, point.rotate_90()))
-            .collect()
-    }
+pub fn orientations<K: Copy + Eq + Hash>(
+    points: HashMap<K, Point>,
+) -> impl Iterator<Item = HashMap<K, Point>> {
+    let transposed = transform(&points, Point::transpose);
 
-    fn transpose(&self) -> Self {
-        self.iter()
-            .map(|(&key, point)| (key, point.transpose()))
-            .collect()
-    }
+    [points, transposed].into_iter().flat_map(|points| {
+        points
+            .iterate(|points| transform(points, Point::rotate_90))
+            .take(4)
+    })
+}
+
+fn transform<K: Copy + Eq + Hash>(
+    points: &HashMap<K, Point>,
+    f: fn(&Point) -> Point,
+) -> HashMap<K, Point> {
+    points.iter().map(|(&key, point)| (key, f(point))).collect()
 }

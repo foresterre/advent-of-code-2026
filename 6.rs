@@ -1,5 +1,5 @@
 use commons::graph::Graph;
-use commons::grid::{Orient, Point};
+use commons::grid::{Point, orientations};
 use commons::iterate::Iterate;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -84,7 +84,7 @@ struct LightingSystem {
 
 impl LightingSystem {
     fn orient(grid: HashMap<u64, Point>, lights123: [Point; 3]) -> LightingSystem {
-        grid.orientations()
+        orientations(grid)
             .map(|grid| LightingSystem {
                 grid,
                 light_1: lights123[0],
