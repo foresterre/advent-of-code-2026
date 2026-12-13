@@ -1,6 +1,7 @@
-use std::collections::hash_map::Entry;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::hash::Hash;
+use std::iter;
 
 pub struct Graph<T>(HashMap<T, HashSet<T>>);
 
@@ -27,21 +28,91 @@ impl<T: Copy + Eq + Hash> Graph<T> {
         &self.0[&node]
     }
 
-    pub fn distances(&self, from: T) -> HashMap<T, usize> {
-        let mut distances = HashMap::from([(from, 0)]);
-        let mut queue = VecDeque::from([from]);
+    pub fn measure_distances(&self, from: T) -> HashMap<T, usize> {
+        self.walk(from)
+            .map(|visit| (visit.node, visit.distance))
+            .collect()
+    }
 
-        while let Some(node) = queue.pop_front() {
+    pub fn bfs(&self, from: T, to: T) -> Option<Vec<T>> {
+        let mut previous = HashMap::new();
+
+        self.walk(from)
+            .inspect(|visit| {
+                if let Some(before) = visit.previous {
+                    previous.insert(visit.node, before);
+                }
+            })
+            .find(|visit| visit.node == to)?;
+
+        Some(Self::trace(&previous, to))
+    }
+
+    fn walk(&self, from: T) -> impl Iterator<Item = Visit<T>> {
+        let mut seen = HashSet::from([from]);
+        let mut queue = VecDeque::from([Visit {
+            node: from,
+            previous: None,
+            distance: 0,
+        }]);
+
+        iter::from_fn(move || {
+            let visit = queue.pop_front()?;
+
+            self.0
+                .get(&visit.node)
+                .into_iter()
+                .flatten()
+                .for_each(|&next| {
+                    if seen.insert(next) {
+                        queue.push_back(Visit {
+                            node: next,
+                            previous: Some(visit.node),
+                            distance: visit.distance + 1,
+                        });
+                    }
+                });
+
+            Some(visit)
+        })
+    }
+
+    fn trace(previous: &HashMap<T, T>, to: T) -> Vec<T> {
+        let mut path =
+            iter::successors(Some(to), |node| previous.get(node).copied()).collect::<Vec<_>>();
+        path.reverse();
+        path
+    }
+}
+
+struct Visit<T> {
+    node: T,
+    previous: Option<T>,
+    distance: usize,
+}
+
+impl<T: Copy + Ord + Hash> Graph<T> {
+    pub fn a_star(&self, from: T, to: T, heuristic: impl Fn(T) -> usize) -> Option<Vec<T>> {
+        let mut previous = HashMap::new();
+        let mut distances = HashMap::from([(from, 0)]);
+        let mut queue = BinaryHeap::from([Reverse((heuristic(from), from))]);
+
+        iter::from_fn(|| {
+            let Reverse((_, node)) = queue.pop()?;
             let distance = distances[&node] + 1;
 
-            for &next in self.neighbours(node) {
-                if let Entry::Vacant(entry) = distances.entry(next) {
-                    entry.insert(distance);
-                    queue.push_back(next);
+            self.0.get(&node).into_iter().flatten().for_each(|&next| {
+                if distances.get(&next).is_none_or(|&known| distance < known) {
+                    distances.insert(next, distance);
+                    previous.insert(next, node);
+                    queue.push(Reverse((distance + heuristic(next), next)));
                 }
-            }
-        }
+            });
 
-        distances
+            Some(node)
+        })
+        .find(|&node| node == to)?;
+
+        Some(Self::trace(&previous, to))
     }
 }

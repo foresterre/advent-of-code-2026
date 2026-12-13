@@ -108,11 +108,11 @@ fn untangle(wires: &Graph<u64>) -> HashMap<u64, Point> {
         .nodes()
         .filter(|&light| wires.neighbours(light).len() == 2);
 
-    let from_left = wires.distances(corners.next().unwrap());
+    let from_left = wires.measure_distances(corners.next().unwrap());
     // dbg!(from_left);
     let right = corners.find(|corner| from_left[corner] == side).unwrap();
     // dbg!(right);
-    let from_right = wires.distances(right);
+    let from_right = wires.measure_distances(right);
     // dbg!(from_right);
 
     wires

@@ -1,12 +1,63 @@
+use crate::graph::Graph;
 use crate::iterate::Iterate;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::ops::{Add, Div, Mul, Neg, Sub};
 use std::str::FromStr;
 
-pub struct Grid(Vec<Vec<bool>>);
+pub struct Grid<T>(Vec<Vec<T>>);
 
-impl FromStr for Grid {
+impl<T> FromIterator<Vec<T>> for Grid<T> {
+    fn from_iter<I: IntoIterator<Item = Vec<T>>>(rows: I) -> Self {
+        Grid(rows.into_iter().collect())
+    }
+}
+
+impl<T> Grid<T> {
+    pub fn width(&self) -> usize {
+        self.0.first().map_or(0, Vec::len)
+    }
+
+    pub fn height(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn get(&self, Point { x, y }: Point) -> Option<&T> {
+        let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else {
+            return None;
+        };
+
+        self.0.get(y).and_then(|row| row.get(x))
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (Point, &T)> {
+        self.0.iter().enumerate().flat_map(|(y, row)| {
+            row.iter().enumerate().map(move |(x, cell)| {
+                let point = Point {
+                    x: x as isize,
+                    y: y as isize,
+                };
+                (point, cell)
+            })
+        })
+    }
+
+    pub fn connect(&self, is_open: impl Fn(&T) -> bool) -> Graph<Point> {
+        let is_open = &is_open;
+
+        self.iter()
+            .filter(|(_, cell)| is_open(cell))
+            .flat_map(|(point, _)| {
+                [point + Orientation::Right, point + Orientation::Down]
+                    .into_iter()
+                    .filter(move |&next| self.get(next).is_some_and(is_open))
+                    .map(move |next| (point, next))
+            })
+            .collect()
+    }
+}
+
+impl FromStr for Grid<bool> {
     type Err = char;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
@@ -26,33 +77,19 @@ impl FromStr for Grid {
     }
 }
 
-impl Grid {
-    pub fn is_tree(&self, Point { x, y }: Point) -> bool {
-        let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else {
-            return false;
-        };
-
-        self.0
-            .get(y)
-            .and_then(|row| row.get(x))
-            .copied()
-            .unwrap_or(false)
+impl Grid<bool> {
+    pub fn is_tree(&self, point: Point) -> bool {
+        self.get(point).copied().unwrap_or(false)
     }
 
     pub fn trees(&self) -> impl Iterator<Item = Point> {
-        self.0.iter().enumerate().flat_map(|(y, row)| {
-            row.iter()
-                .enumerate()
-                .filter(|&(_, &tree)| tree)
-                .map(move |(x, _)| Point {
-                    x: x as isize,
-                    y: y as isize,
-                })
-        })
+        self.iter()
+            .filter(|&(_, &tree)| tree)
+            .map(|(point, _)| point)
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Point {
     pub x: isize,
     pub y: isize,
@@ -186,6 +223,10 @@ impl Point {
             x: self.y,
             y: self.x,
         }
+    }
+
+    pub fn manhattan_distance(&self, other: Point) -> usize {
+        self.x.abs_diff(other.x) + self.y.abs_diff(other.y)
     }
 }
 

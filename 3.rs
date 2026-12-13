@@ -9,13 +9,13 @@ fn main() {
 }
 
 fn a(input: &str) -> impl fmt::Display {
-    let grid = input.parse::<Grid>().unwrap();
+    let grid = input.parse::<Grid<bool>>().unwrap();
 
     grid.squares().filter(|&(from, to)| from.y == to.y).count()
 }
 
 fn b(input: &str) -> impl fmt::Display {
-    let grid = input.parse::<Grid>().unwrap();
+    let grid = input.parse::<Grid<bool>>().unwrap();
 
     grid.squares().count()
 }
@@ -24,7 +24,7 @@ trait Squares {
     fn squares(&self) -> impl Iterator<Item = (Point, Point)>;
 }
 
-impl Squares for Grid {
+impl Squares for Grid<bool> {
     fn squares(&self) -> impl Iterator<Item = (Point, Point)> {
         self.trees()
             .flat_map(|from| self.trees().map(move |to| (from, to)))
