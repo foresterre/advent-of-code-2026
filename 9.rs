@@ -1,5 +1,6 @@
 use commons::grid::Orientation::{Down, Left, Right, Up};
 use commons::grid::{Orientation, Point};
+use std::collections::HashSet;
 use std::fmt;
 
 fn main() {
@@ -17,7 +18,9 @@ fn a(input: &str) -> impl fmt::Display {
 }
 
 fn b(input: &str) -> impl fmt::Display {
-    todo!() as u64
+    let mainboard = Mainboard::parse(input).repair().unwrap();
+
+    mainboard.print_time()
 }
 
 fn traces(tile: u8) -> &'static [Orientation] {
@@ -44,6 +47,7 @@ fn base_print_time(tile: u8) -> usize {
     }
 }
 
+#[derive(Clone)]
 struct Mainboard {
     tiles: Vec<Vec<u8>>,
     shapes: &'static [u8],
@@ -113,6 +117,60 @@ impl Mainboard {
             .collect()
     }
 
+    fn repair(mut self) -> Option<Mainboard> {
+        while self.deduce() {}
+
+        if self.has_short_loop() {
+            return None;
+        }
+
+        let Some(position) = self
+            .positions()
+            .filter(|&position| self.tile(position) == b'.')
+            .min_by_key(|&position| self.shape(position).len())
+        else {
+            return Some(self);
+        };
+
+        self.shape(position).into_iter().find_map(|shape| {
+            let mut mainboard = self.clone();
+            mainboard.tiles[position.y as usize][position.x as usize] = shape;
+            mainboard.repair()
+        })
+    }
+
+    fn has_short_loop(&self) -> bool {
+        let tiles = self
+            .positions()
+            .filter(|&position| self.tile(position) != b'#')
+            .count();
+        let mut visited = HashSet::new();
+
+        self.positions().any(|start| {
+            if traces(self.tile(start)).is_empty() || !visited.insert(start) {
+                return false;
+            }
+
+            let (mut position, mut direction) = (start, traces(self.tile(start))[0]);
+            let mut length = 1;
+            loop {
+                position = position + direction;
+                if position == start {
+                    return length < tiles;
+                }
+                if self.tile(position) == b'.' || !visited.insert(position) {
+                    return false;
+                }
+
+                direction = *traces(self.tile(position))
+                    .iter()
+                    .find(|&&turn| turn != -direction)
+                    .unwrap();
+                length += 1;
+            }
+        })
+    }
+
     fn print_time(&self) -> usize {
         self.positions()
             .map(|position| {
@@ -141,11 +199,31 @@ L..7..
 L-J
 "#;
 
+    const LARGER: &str = r#"..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........
+"#;
+
     #[parameterized(
         example = { EXAMPLE, "290521" },
         tiny = { MINI, "50104" },
     )]
     fn a_example(input: &str, expected: &str) {
         assert_eq!(&a(input).to_string(), expected);
+    }
+
+    #[parameterized(
+        example = { EXAMPLE, "662985" },
+        larger = { LARGER, "2663193" },
+    )]
+    fn b_example(input: &str, expected: &str) {
+        assert_eq!(&b(input).to_string(), expected);
     }
 }
