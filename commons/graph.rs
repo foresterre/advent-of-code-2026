@@ -45,7 +45,7 @@ impl<T: Copy + Eq + Hash> Graph<T> {
             })
             .find(|visit| visit.node == to)?;
 
-        Some(Self::trace(&previous, to))
+        Some(trace(&previous, to))
     }
 
     fn walk(&self, from: T) -> impl Iterator<Item = Visit<T>> {
@@ -76,13 +76,6 @@ impl<T: Copy + Eq + Hash> Graph<T> {
             Some(visit)
         })
     }
-
-    fn trace(previous: &HashMap<T, T>, to: T) -> Vec<T> {
-        let mut path =
-            iter::successors(Some(to), |node| previous.get(node).copied()).collect::<Vec<_>>();
-        path.reverse();
-        path
-    }
 }
 
 struct Visit<T> {
@@ -91,28 +84,43 @@ struct Visit<T> {
     distance: usize,
 }
 
-impl<T: Copy + Ord + Hash> Graph<T> {
-    pub fn a_star(&self, from: T, to: T, heuristic: impl Fn(T) -> usize) -> Option<Vec<T>> {
+pub trait Search<T: Clone + Ord + Hash> {
+    fn adjacent(&self, node: &T) -> impl Iterator<Item = T>;
+
+    fn a_star(&self, from: T, to: T, heuristic: impl Fn(&T) -> usize) -> Option<Vec<T>> {
         let mut previous = HashMap::new();
-        let mut distances = HashMap::from([(from, 0)]);
-        let mut queue = BinaryHeap::from([Reverse((heuristic(from), from))]);
+        let mut distances = HashMap::from([(from.clone(), 0)]);
+        let mut queue = BinaryHeap::from([Reverse((heuristic(&from), from))]);
 
         iter::from_fn(|| {
             let Reverse((_, node)) = queue.pop()?;
             let distance = distances[&node] + 1;
 
-            self.0.get(&node).into_iter().flatten().for_each(|&next| {
+            self.adjacent(&node).for_each(|next| {
                 if distances.get(&next).is_none_or(|&known| distance < known) {
-                    distances.insert(next, distance);
-                    previous.insert(next, node);
-                    queue.push(Reverse((distance + heuristic(next), next)));
+                    distances.insert(next.clone(), distance);
+                    previous.insert(next.clone(), node.clone());
+                    queue.push(Reverse((distance + heuristic(&next), next)));
                 }
             });
 
             Some(node)
         })
-        .find(|&node| node == to)?;
+        .find(|node| *node == to)?;
 
-        Some(Self::trace(&previous, to))
+        Some(trace(&previous, to))
     }
+}
+
+impl<T: Copy + Ord + Hash> Search<T> for Graph<T> {
+    fn adjacent(&self, node: &T) -> impl Iterator<Item = T> {
+        self.0.get(node).into_iter().flatten().copied()
+    }
+}
+
+fn trace<T: Clone + Eq + Hash>(previous: &HashMap<T, T>, to: T) -> Vec<T> {
+    let mut path =
+        iter::successors(Some(to), |node| previous.get(node).cloned()).collect::<Vec<_>>();
+    path.reverse();
+    path
 }

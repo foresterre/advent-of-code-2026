@@ -1,4 +1,5 @@
-use commons::graph::Graph;
+use commons::graph::{Graph, Search};
+use commons::grid::Orientation::{Down, Left, Right, Up};
 use commons::grid::{Grid, Point};
 use std::collections::HashMap;
 use std::fmt;
@@ -18,7 +19,10 @@ fn a(input: &str) -> impl fmt::Display {
 }
 
 fn b(input: &str) -> impl fmt::Display {
-    todo!() as u64
+    input
+        .split("\n\n")
+        .map(|region| Region::parse(region).minimum_broadcasts().unwrap())
+        .product::<u128>()
 }
 
 struct Region {
@@ -63,6 +67,44 @@ impl Region {
             .map(|instructions| instructions as u128)
     }
 
+    fn minimum_broadcasts(&self) -> Option<u128> {
+        let shelters = self
+            .robots
+            .iter()
+            .map(|&robot| self.find_shelter(robot))
+            .collect::<Option<Vec<_>>>()?;
+        let distances = shelters
+            .iter()
+            .map(|&shelter| self.paths.measure_distances(shelter))
+            .collect::<Vec<_>>();
+
+        self.a_star(self.robots.clone(), shelters, |robots| {
+            robots
+                .iter()
+                .zip(&distances)
+                .map(|(robot, distances)| distances[robot])
+                .max()
+                .unwrap_or(0)
+        })
+        .map(|path| (path.len() - 1) as u128)
+    }
+
+    fn find_shelter(&self, robot: Point) -> Option<Point> {
+        let reachable = self.paths.measure_distances(robot);
+        let [robots, shelters] = [&self.robots, &self.shelters].map(|points| {
+            points
+                .iter()
+                .copied()
+                .filter(|point| reachable.contains_key(point))
+                .collect::<Vec<_>>()
+        });
+
+        match (&robots[..], &shelters[..]) {
+            ([_], [shelter]) => Some(*shelter),
+            _ => None,
+        }
+    }
+
     fn instructions(&self, robot: Point) -> Vec<Option<usize>> {
         self.shelters
             .iter()
@@ -97,6 +139,24 @@ impl Region {
                 *fewest_taken = (*fewest_taken).min(instructions);
                 fewest
             })
+    }
+}
+
+impl Search<Vec<Point>> for Region {
+    fn adjacent(&self, robots: &Vec<Point>) -> impl Iterator<Item = Vec<Point>> {
+        [Up, Down, Left, Right].into_iter().map(|direction| {
+            robots
+                .iter()
+                .map(|&robot| {
+                    let next = robot + direction;
+                    if self.paths.adjacent(&robot).any(|open| open == next) {
+                        next
+                    } else {
+                        robot
+                    }
+                })
+                .collect()
+        })
     }
 }
 
@@ -137,5 +197,12 @@ mod tests {
     )]
     fn a_example(input: &str, expected: &str) {
         assert_eq!(&a(input).to_string(), expected);
+    }
+
+    #[parameterized(
+        example = { EXAMPLE, "11424" },
+    )]
+    fn b_example(input: &str, expected: &str) {
+        assert_eq!(&b(input).to_string(), expected);
     }
 }
